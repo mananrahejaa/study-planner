@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Planner</title>
+
+<style>
+body { margin:0; font-family:sans-serif; background:#fff176; }
+
+.container {
+  display:flex;
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+}
+
+.week {
+  min-width:100%;
+  padding:10px;
+  scroll-snap-align:start;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:5px;
+}
+
+.cell {
+  background:white;
+  border-radius:10px;
+  padding:5px;
+  text-align:center;
+}
+
+.task {
+  margin-top:5px;
+  padding:5px;
+  border-radius:6px;
+  background:#eee;
+}
+
+.green { background:#81c784 !important; }
+.red { background:#e57373 !important; }
+.darkyellow { background:#fbc02d !important; }
+
+.weekend { background:#ffcc80; }
+.pink { background:#f8bbd0; }
+.blue { background:#90caf9; }
+
+.bottom {
+  position:fixed;
+  bottom:10px;
+  left:10px;
+  right:10px;
+  display:flex;
+  gap:10px;
+}
+
+#streak {
+  background:white;
+  padding:5px 10px;
+  border-radius:20px;
+}
+
+.progress {
+  flex:1;
+  background:#ddd;
+  border-radius:20px;
+}
+
+.progress-bar {
+  height:15px;
+  width:0%;
+  background:green;
+  border-radius:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="planner"></div>
+
+<div class="bottom">
+  <div id="streak">🔥 0</div>
+  <div class="progress">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+</div>
+
+<script>
+const tasks = [
+  "Audit 1/2 Lect",
+  "FR Lect 1",
+  "FR Lect 2",
+  "FR Lect 3 (Good Day)"
+];
+
+function getColor(day){
+  if(day>=2 && day<=9) return "pink";
+  if(day>=13 && day<=27) return "blue";
+}
+
+function isWeekend(d){
+  let day = new Date(2026,3,d).getDay();
+  return day===0 || day===6;
+}
+
+/* SAFE STORAGE */
+function saveData(key, value){
+  let data = JSON.parse(localStorage.getItem("plannerData")) || {};
+  data[key] = value;
+  localStorage.setItem("plannerData", JSON.stringify(data));
+}
+
+function getData(key){
+  let data = JSON.parse(localStorage.getItem("plannerData")) || {};
+  return data[key];
+}
+
+/* UI UPDATE */
+function updateUI(el,status,day){
+  el.classList.remove("green","red","darkyellow");
+
+  if(status==="done"){
+    el.classList.add("green");
+    if(day>=2 && day<=27) alert("GREATTT");
+  } else {
+    if(day>=2 && day<=27){
+      el.classList.add("darkyellow");
+      alert("TAKE CARE OF YOURSELF");
+    } else {
+      el.classList.add("red");
+    }
+  }
+}
+
+/* PROGRESS */
+function updateProgress(){
+  let data = JSON.parse(localStorage.getItem("plannerData")) || {};
+  let total = tasks.length * 30;
+  let done = 0;
+
+  Object.values(data).forEach(v=>{
+    if(v==="done") done++;
+  });
+
+  document.getElementById("progressBar").style.width = (done/total)*100+"%";
+
+  updateStreak(data);
+}
+
+/* STREAK */
+function updateStreak(data){
+  let streak=0;
+  let today=new Date().getDate();
+
+  for(let d=today; d>=1; d--){
+    let found=false;
+
+    tasks.forEach(t=>{
+      if(data[`d${d}_${t}`]==="done") found=true;
+    });
+
+    if(found) streak++;
+    else break;
+  }
+
+  document.getElementById("streak").innerText="🔥 "+streak;
+}
+
+/* BUILD UI */
+const planner=document.getElementById("planner");
+
+for(let w=0;w<5;w++){
+  let week=document.createElement("div");
+  week.className="week";
+
+  let grid=document.createElement("div");
+  grid.className="grid";
+
+  for(let d=1+w*7; d<=Math.min(7+w*7,30); d++){
+    let cell=document.createElement("div");
+    cell.className="cell";
+
+    let color=getColor(d);
+    if(color) cell.classList.add(color);
+    if(isWeekend(d)) cell.classList.add("weekend");
+
+    let label="";
+    if(isWeekend(d)) label="Please Push";
+    if(color==="pink") label="Health";
+    if(color==="blue") label="Office Office";
+
+    cell.innerHTML=`<b>${d}</b><br><small>${label}</small>`;
+
+    tasks.forEach(task=>{
+      let t=document.createElement("div");
+      t.className="task";
+      t.innerText=task;
+
+      let key=`d${d}_${task}`;
+      let saved=getData(key);
+
+      if(saved) updateUI(t,saved,d);
+
+      t.onclick=()=>{
+        let done=confirm("Done? OK=Yes Cancel=No");
+        let status=done?"done":"miss";
+
+        saveData(key,status);
+        updateUI(t,status,d);
+        updateProgress();
+      };
+
+      cell.appendChild(t);
+    });
+
+    grid.appendChild(cell);
+  }
+
+  week.appendChild(grid);
+  planner.appendChild(week);
+}
+
+/* INIT */
+updateProgress();
+</script>
+
+</body>
+</html>
